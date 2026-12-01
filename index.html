@@ -48,9 +48,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 <div><h1>Acerto de servidor</h1><span class="muted sm">Pagamento proporcional até a data do óbito ou da saída, e 13º salário (gratificação natalina) em avos.</span></div>
 
 <div class="card noprt" id="cLer"><h2>1. Contracheque (opcional)</h2>
-<span class="muted sm">Envie o PDF ou uma foto do contracheque. O app lê as rubricas e preenche as listas abaixo. Você sempre pode corrigir ou digitar à mão.</span>
+<span class="muted sm">Envie o PDF ou uma foto do contracheque ou da ficha financeira (com vários meses). O app lê as rubricas e preenche as listas abaixo. Você sempre pode corrigir ou digitar à mão.</span>
 <div class="row"><label class="btn pri" style="cursor:pointer">📄 Escolher PDF ou foto<input type="file" id="fArq" accept="application/pdf,image/*" style="display:none"></label><label class="btn" style="cursor:pointer">📷 Tirar foto<input type="file" id="fCam" accept="image/*" capture="environment" style="display:none"></label></div>
-<span id="stLer" class="sm"></span>
+<span id="stLer" class="sm"></span><div id="boxFicha"></div>
 <details class="fold"><summary>Sobre os dados do contracheque</summary><p class="sm muted" style="margin:6px 0 0">O texto ou a imagem do contracheque é enviado ao serviço de IA só para ler as rubricas. O app pede para a IA ignorar nome, CPF e matrícula, mas o arquivo em si é enviado. Confirme se o seu órgão permite usar assim. Nada é guardado neste site: os dados ficam só na tela do seu navegador e somem ao fechar a página.</p></details></div>
 
 <div class="card" id="cDados"><h2>2. Dados do acerto</h2>
@@ -238,25 +238,44 @@ function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
 const toJpeg=async src=>{const sc=Math.min(1,1600/Math.max(src.width,src.height)),cv=document.createElement('canvas');cv.width=Math.round(src.width*sc);cv.height=Math.round(src.height*sc);cv.getContext('2d').drawImage(src,0,0,cv.width,cv.height);return new Promise(r=>cv.toBlob(r,'image/jpeg',.88))};
 async function prepDoc(file){const n=(file.name||'').toLowerCase(),t=file.type||'';
   if(t.startsWith('image/')||/\.(jpe?g|png|webp|gif|heic)$/.test(n)){const bm=await createImageBitmap(file);return{images:[await toJpeg(bm)],text:''}}
-  if(t==='application/pdf'||n.endsWith('.pdf')){const lib=await loadPdfJs(),pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,np=Math.min(pdf.numPages,3);let tx='';
+  if(t==='application/pdf'||n.endsWith('.pdf')){const lib=await loadPdfJs(),pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,np=Math.min(pdf.numPages,12);let tx='';
     for(let k=1;k<=np;k++){const pg=await pdf.getPage(k),c=await pg.getTextContent();let py=null;c.items.forEach(x=>{const y=x.transform?x.transform[5]:null;if(tx&&py!==null&&y!==null&&Math.abs(y-py)>3&&!/\n$/.test(tx))tx+='\n';tx+=x.str+(x.hasEOL?'\n':' ');if(y!==null)py=y});tx+='\n'}
-    if(tx.replace(/\s/g,'').length>=60)return{images:[],text:tx.slice(0,30000)};
+    if(tx.replace(/\s/g,'').length>=60)return{images:[],text:tx.slice(0,70000)};
     const im=[];for(let k=1;k<=Math.min(pdf.numPages,2);k++){const pg=await pdf.getPage(k),vp=pg.getViewport({scale:2}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;im.push(await toJpeg(cv))}return{images:im,text:''}}
   throw{code:'tipo'}}
-const PR='Você lê contracheques (holerites) de servidores públicos do Brasil. Responda SOMENTE um JSON compacto: {"ok":true|false,"comp":"AAAA-MM" ou null,"r":[["código","descrição curta",valor em reais com ponto decimal,"c" ou "d"]]}. "c" = vencimento, provento ou crédito. "d" = desconto ou débito. Liste TODAS as rubricas do contracheque, uma por linha, sem pular nenhuma. NÃO inclua totais (total de vencimentos, total de descontos, líquido), bases de cálculo, margem consignável, nem CPF, nome, matrícula, banco ou conta. Valor sempre positivo. Se a rubrica tiver prazo ou parcela (ex.: 12/48), use o valor da parcela e ponha o prazo na descrição. Nunca invente.';
+const PR='Você lê contracheques e fichas financeiras de servidores públicos do Brasil. O documento pode ter UM mês (contracheque) ou VÁRIOS meses (ficha financeira). Responda SOMENTE um JSON compacto: {"ok":true|false,"m":[{"comp":"AAAA-MM","r":[["código","descrição curta",valor em reais com ponto decimal,"c" ou "d"]]}]}. Faça UM item em "m" para CADA mês que aparecer no documento, SEPARADO por mês, nunca somando meses. Se houver 13º salário ou folha suplementar de um mês, use o mesmo "comp" e um item separado. "c" = vencimento, provento ou crédito. "d" = desconto ou débito. Liste TODAS as rubricas de cada mês, uma por linha, sem pular nenhuma. NÃO inclua totais (total de vencimentos, total de descontos, líquido), bases de cálculo, margem consignável, nem CPF, nome, matrícula, banco ou conta. Valor sempre positivo. Se a rubrica tiver prazo ou parcela (ex.: 12/48), use o valor da parcela e ponha o prazo na descrição. Nunca invente.';
+let FICHA=null;
+const MESN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesTxt=c=>{const m=/^(\d{4})-(\d{2})$/.exec(c||'');return m?MESN[+m[2]-1]+'/'+m[1]:(c||'mês sem data')};
+const fmt2=n=>String(Math.round(n*100)/100).replace('.',',');
+function aplicaItens(it){S.cred=[];S.deb=[];
+  it.forEach(x=>{const t=/^c/i.test(x[3])?'cred':'deb',o=novo(t),ds=String(x[1]||'');o.cod=String(x[0]||'').slice(0,12);o.desc=ds.slice(0,60);o.v=fmt2(+x[2]);
+    if(t==='cred')classif(o,ds);
+    else{const pss=/pss|plano de segur|seguridade|previd/i.test(ds),ir=/irrf|imposto\s*de\s*renda|\b[i]\.?r\.?(r\.?f\.?)?\b/i.test(ds),gn=/natal|13[ºo°]|gratifica/i.test(ds);if(pss)o.auto=gn?'pss13':'pss';else if(ir)o.auto=gn?'ir13':'ir'}
+    aplicaRegra(o,t);S[t].push(o)});lists()}
+function aplicaMes(k){const m=FICHA[k];aplicaItens(m.r);
+  S.pos=FICHA.slice(k+1).map(x=>({id:uid(),desc:mesTxt(x.comp),v:fmt2(liq(x))}));
+  if(S.pos.length&&$('#iSit').value==='1')$('#iSit').value='3';
+  lists();boxFicha(k)}
+const liq=m=>m.r.reduce((a,x)=>a+(/^c/i.test(x[3])?1:-1)*(+x[2]),0);
+function boxFicha(k){const b=$('#boxFicha');if(!b)return;if(!FICHA){b.innerHTML='';return}
+  let h='<div class="sm" style="margin:10px 0 4px"><b>Meses encontrados.</b> Marque o mês do óbito. Os meses depois dele entram no item 7 (recebidos depois do óbito, pelo líquido).</div><div style="overflow-x:auto"><table><thead><tr><th>Mês do óbito</th><th>Mês</th><th class="n">Créditos</th><th class="n">Descontos</th><th class="n">Líquido</th></tr></thead><tbody>';
+  FICHA.forEach((m,i)=>{const c=m.r.filter(x=>/^c/i.test(x[3])).reduce((a,x)=>a+(+x[2]),0),d=m.r.filter(x=>/^d/i.test(x[3])).reduce((a,x)=>a+(+x[2]),0);
+    h+='<tr><td><input type="radio" name="fm" data-fm="'+i+'"'+(i===k?' checked':'')+' aria-label="Mês do óbito: '+esc(mesTxt(m.comp))+'" style="width:22px;height:22px;min-height:0"></td><td>'+esc(mesTxt(m.comp))+'</td><td class="n">'+brl(c)+'</td><td class="n">'+brl(d)+'</td><td class="n">'+brl(c-d)+'</td></tr>'});
+  b.innerHTML=h+'</tbody></table></div>'}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.fm!==undefined&&FICHA)aplicaMes(+t.dataset.fm)});
 async function ler(file){const st=$('#stLer'),say=t=>{st.textContent=t};say('Lendo o arquivo…');
   try{let sample=null;try{sample=await claude.use('sample')}catch(_){}if(!sample)return say('A leitura por IA não está disponível aqui. Digite as rubricas à mão.');
     const d=await prepDoc(file);
     const rr=await sample.json(PR+(d.text?'\n\nTexto do documento:\n"""\n'+d.text+'\n"""':''),d.images.length?{images:d.images,modelTier:'quick'}:{modelTier:'quick'});
-    const it=rr&&Array.isArray(rr.r)?rr.r.filter(x=>Array.isArray(x)&&+x[2]>0&&/^[cd]/i.test(String(x[3]||''))):[];
-    if(!it.length)return say('Não consegui achar rubricas nesse arquivo. Tente o PDF original ou uma foto mais de perto.');
-    if((S.cred.length||S.deb.length)&&!confirm('Já existem rubricas na tela. Substituir pelas rubricas do contracheque?'))return say('Leitura cancelada. As rubricas atuais foram mantidas.');
-    S.cred=[];S.deb=[];const f=n=>String(Math.round(n*100)/100).replace('.',',');
-    it.forEach(x=>{const t=/^c/i.test(x[3])?'cred':'deb',o=novo(t),ds=String(x[1]||'');o.cod=String(x[0]||'').slice(0,12);o.desc=ds.slice(0,60);o.v=f(+x[2]);
-      if(t==='cred')classif(o,ds);
-      else{const pss=/pss|plano de segur|seguridade|previd/i.test(ds),ir=/irrf|imposto\s*de\s*renda|\bi\.?r\.?(r\.?f\.?)?\b/i.test(ds),gn=/natal|13[ºo°]|gratifica/i.test(ds);if(pss)o.auto=gn?'pss13':'pss';else if(ir)o.auto=gn?'ir13':'ir'}
-      aplicaRegra(o,t);S[t].push(o)});
-    lists();say('Li '+S.cred.length+' créditos e '+S.deb.length+' débitos'+(rr.comp?' (competência '+rr.comp+')':'')+'. Confira os valores e marque o que entra no cálculo. PSS e imposto de renda ficaram ligados ao cálculo automático.');st.className='sm okn'}
+    let ms=rr&&Array.isArray(rr.m)?rr.m:(rr&&Array.isArray(rr.r)?[{comp:rr.comp,r:rr.r}]:[]);
+    ms=ms.map(m=>({comp:String(m.comp||''),r:(Array.isArray(m.r)?m.r:[]).filter(x=>Array.isArray(x)&&+x[2]>0&&/^[cd]/i.test(String(x[3]||'')))})).filter(m=>m.r.length);
+    if(!ms.length)return say('Não consegui achar rubricas nesse arquivo. Tente o PDF original ou uma foto mais de perto.');
+    if((S.cred.length||S.deb.length)&&!confirm('Já existem rubricas na tela. Substituir pelas rubricas do arquivo?'))return say('Leitura cancelada. As rubricas atuais foram mantidas.');
+    ms.sort((x,y)=>x.comp<y.comp?-1:x.comp>y.comp?1:0);FICHA=ms;
+    if(ms.length===1){FICHA=null;boxFicha();aplicaItens(ms[0].r);say('Li '+S.cred.length+' créditos e '+S.deb.length+' débitos'+(ms[0].comp?' (competência '+ms[0].comp+')':'')+'. Confira os valores e marque o que entra no cálculo. PSS e imposto de renda ficaram ligados ao cálculo automático.');st.className='sm okn';return}
+    const ob=$('#iObito').value.slice(0,7);let k=ms.map(m=>m.comp).lastIndexOf(ob);if(k<0)k=ms.length-1;
+    boxFicha(k);aplicaMes(k);say('Li '+ms.length+' meses. Escolha abaixo qual é o mês do óbito: os meses seguintes entram como recebidos depois do óbito.');st.className='sm okn'}
   catch(e){st.className='sm';const c=e&&e.code;say(c==='tipo'?'Envie um PDF ou uma foto.':c==='rate_limited'?'O limite de leituras da IA acabou por hoje. Digite as rubricas à mão.':c==='guest_limit'?'Entre na sua conta para ler mais contracheques hoje.':c==='network_error'?'Sem conexão com o servidor de IA.':'Não consegui ler esse arquivo. Tente de novo ou digite à mão.')}}
 document.addEventListener('change',e=>{const t=e.target;if((t.id==='fArq'||t.id==='fCam')&&t.files&&t.files[0]){const f=t.files[0];t.value='';$('#stLer').className='sm';ler(f)}});
 function tabsH(){const T=TAB,f=n=>n===Infinity?'acima':brl(n);let lo=0,h='<b class="sm">PSS (Anexo III) — teto do INSS '+brl(T.pss.teto)+'</b><table><thead><tr><th>Faixa</th><th class="n">Alíquota</th></tr></thead><tbody>';
