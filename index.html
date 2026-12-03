@@ -135,7 +135,8 @@ const fd=d=>d.toLocaleDateString('pt-BR');
 const MESES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
 /* classifica crédito pela descrição (usado na leitura do contracheque e ao digitar a descrição) */
 function classif(o,ds){classif0(o,ds);o.m13=o.d13?'int':''}
-function classif0(o,ds){if(/natal|13[ºo°]\s*sal|d[eé]cimo\s*terceiro|adiant.*1[ªa]|1[ªa]\s*parc/i.test(ds)){o.gn=true;o.on=false;o.prop=false;o.d13=false;o.pss=false;o.ir=false}
+function classif0(o,ds){if(/abate.?teto|teto\s*constitucional/i.test(ds)&&!/natal|13[ºo°]/i.test(ds)){o.teto=false;o.pss=true;o.ir=true;o.d13=false;o.gn=false}
+  else if(/natal|13[ºo°]\s*sal|d[eé]cimo\s*terceiro|adiant.*1[ªa]|1[ªa]\s*parc/i.test(ds)){o.gn=true;o.on=false;o.prop=false;o.d13=false;o.pss=false;o.ir=false}
         else if(/pvtac|valoriza[cç][aã]o.*antigu|parc.*valor.*antigu/i.test(ds)){o.pss=false;o.ir=false;o.d13=true;o.teto=false}/* PVTAC: entra no 13º, mas não no PSS, no IR nem no teto */
         else if(/vpni|vantagem pessoal/i.test(ds)){o.pss=true;o.ir=true;o.d13=true}/* VPNI: entra em tudo */
         else if(/aux[ií]lio|reembolso|ressarcimento|indeniz|di[aá]ria|alimenta|transporte|sa[uú]de/i.test(ds)){o.pss=false;o.ir=false;o.d13=false;o.teto=false;if(/reembolso|ressarcimento/i.test(ds))o.prop=false}}
@@ -153,9 +154,11 @@ function calc(){
   const cred=L(S.cred.filter(r=>r.cx!==false)),deb=L(S.deb.filter(r=>r.cx!==false));
   const auto=$('#iAuto').checked,inat=tipo!=='ativo',pos13=$('#iPos13').checked,op={dep:Math.max(0,parseInt($('#iDep').value,10)||0),pens:R2(pb($('#iPens').value)),i65:$('#i65').checked&&inat,mol:$('#iMol').checked};
   /* teto constitucional: o que passa do teto nas rubricas marcadas é retido (abate-teto) e sai da base do PSS e do IR */
-  const tetoOn=$('#iTeto').checked,tetoV=pb($('#iTetoV').value)||TAB.teto,bt=R2(cred.filter(r=>r.on&&r.teto!==false&&!r.gn).reduce((a,r)=>a+r.dev,0)),exc=tetoOn?Math.max(0,R2(bt-tetoV)):0;let exc13=0,bt13=0;
+  const tetoOn=$('#iTeto').checked,tetoV=pb($('#iTetoV').value)||TAB.teto,tetoM=fator!=null?Math.floor(tetoV*fator*100+1e-6)/100:tetoV,bt=R2(cred.filter(r=>r.on&&r.teto!==false&&!r.gn).reduce((a,r)=>a+r.dev,0)),exc=tetoOn?Math.max(0,R2(bt-tetoM)):0;/* mês proporcional: o teto também é proporcional aos dias */let exc13=0,bt13=0;
+  /* contracheque que traz o abate-teto como crédito negativo: o valor passa a ser o calculado e já reduz a base do PSS e do IR */
+  const abR=cred.filter(r=>/abate.?teto|teto\s*constitucional/i.test(r.desc||'')&&!/natal|13[ºo°]/i.test(r.desc||'')&&!r.gn);abR.forEach(r=>{r.dev=r.on?-exc:0;r.calc=r.dev});const excB=abR.length?0:exc;
   let imp=null;
-  if(auto){const bp=Math.max(0,R2(cred.filter(r=>r.on&&r.pss&&!r.gn).reduce((a,r)=>a+r.dev,0)-exc)),bi=Math.max(0,R2(cred.filter(r=>r.on&&r.ir&&!r.gn).reduce((a,r)=>a+r.dev,0)-exc)),pss=pssCalc(bp,inat,pos13),ir=irCalc(bi,pss,op);imp={bp,bi,pss,ir}}
+  if(auto){const bp=Math.max(0,R2(cred.filter(r=>r.on&&r.pss&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),bi=Math.max(0,R2(cred.filter(r=>r.on&&r.ir&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),pss=pssCalc(bp,inat,pos13),ir=irCalc(bi,pss,op);imp={bp,bi,pss,ir}}
   /* 13º: avos de 1/12; mês com 15 dias ou mais de vida conta inteiro */
   let r13=null;
   if($('#i13on').checked&&ob){
@@ -169,7 +172,7 @@ function calc(){
   deb.forEach(r=>{const k=ea(r);if(k==='teto'||k==='teto13'){r.dev=r.on?(k==='teto'?exc:exc13):0;r.calc=r.dev;return}if(auto&&k){let v=0;if(k==='pss')v=imp?imp.pss:0;else if(k==='ir')v=imp?imp.ir.ir:0;else if(k==='pss13')v=r13?r13.p13:0;else if(k==='ir13')v=r13&&r13.i13?r13.i13.ir:0;r.dev=r.on?v:0;r.calc=r.dev}});
   /* linhas calculadas que não vieram no contracheque */
   const syn=[],tem=k=>deb.some(r=>ea(r)===k);
-  if(exc>0&&!tem('teto'))syn.push({desc:'Abate-teto constitucional (calculado)',rec:0,dev:exc});
+  if(exc>0&&!abR.length&&!tem('teto'))syn.push({desc:'Abate-teto constitucional (calculado)',rec:0,dev:exc});
   if(exc13>0&&!tem('teto13'))syn.push({desc:'Abate-teto sobre a gratificação natalina (calculado)',rec:0,dev:exc13});
   if(auto&&imp&&cred.length){if(!tem('pss'))syn.push({desc:'PSS (calculado)',rec:0,dev:imp.pss});if(!tem('ir'))syn.push({desc:'Imposto de renda (calculado)',rec:0,dev:imp.ir.ir})}
   if(r13){if(auto){if(!tem('pss13'))syn.push({desc:'PSS sobre a gratificação natalina (calculado)',rec:0,dev:r13.p13});if(!tem('ir13'))syn.push({desc:'Imposto de renda sobre a gratificação natalina (calculado)',rec:0,dev:r13.i13?r13.i13.ir:0})}
@@ -181,7 +184,7 @@ function calc(){
   T.net={rec:R2(T.rend.rec-T.desc.rec),dev:R2(T.rend.dev-T.desc.dev)};T.net.dif=R2(T.net.dev-T.net.rec);
   const sit=$('#iSit').value,pos=S.pos.map(p=>Object.assign({},p,{val:R2(pb(p.v))})),posTot=sit==='3'?sum(pos,p=>p.val):0;
   const adi=T.rend13.rec,sub13=R2((r13?r13.bruto:0)+sum(cred13,r=>r.s13)),totR2=R2(T.rendN.dev+sub13),net2=R2(totR2-T.desc.dev);
-  return{tetoOn,tetoV,bt,exc,bt13,exc13,ob,fator,info,diasTxt,cred,deb,credN,cred13,syn,imp,r13,T,tipo,sit,pos:sit==='3'?pos:[],posTot,adi,sub13,totR2,net2}}
+  return{tetoOn,tetoV,tetoM,bt,exc,bt13,exc13,ob,fator,info,diasTxt,cred,deb,credN,cred13,syn,imp,r13,T,tipo,sit,pos:sit==='3'?pos:[],posTot,adi,sub13,totR2,net2}}
 const nf=n=>Math.abs(n)<0.005?'-':(n<0?'('+Math.abs(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+')':n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}));
 function quadro2(c){const ob=c.ob,mes=ob?MESES[ob.getMonth()]:'';
   const tr=(cod,desc,b,v)=>'<tr><td style="text-align:center">'+esc(cod||'')+'</td><td>'+esc(desc||'')+'</td><td class="n">'+(b==null?'':nf(b))+'</td><td class="n">'+nf(v)+'</td></tr>';
@@ -213,7 +216,7 @@ function quadro(c){if(c.sit==='2')return quadro2(c);const ob=c.ob,mes=ob?MESES[o
 function recalc(){const c=calc(),ob=c.ob;
   $('#infoDias').textContent=ob?('Data: '+fd(ob)+'. '+c.info):'Informe a data do óbito ou da saída.';
   $('#cPos').style.display=c.sit==='3'?'':'none';$('#b13').style.display=$('#i13on').checked?'':'none';$('#bImp').style.display=$('#iAuto').checked?'':'none';
-  $('#infoTeto').textContent=c.tetoOn?('Soma das rubricas que entram no teto: '+brl(c.bt)+' · teto: '+brl(c.tetoV)+(c.exc>0?' → abate-teto de '+brl(c.exc)+' (também sai da base do PSS e do IR).':' → abaixo do teto, sem retenção.')+(c.r13?(c.exc13>0?' 13º: '+brl(c.bt13)+' → abate-teto de '+brl(c.exc13)+'.':' 13º: abaixo do teto.'):'')):'Teto constitucional desligado.';
+  $('#infoTeto').textContent=c.tetoOn?('Soma das rubricas que entram no teto: '+brl(c.bt)+' · teto do mês: '+brl(c.tetoM)+(c.tetoM!==c.tetoV?' (teto de '+brl(c.tetoV)+' proporcional aos dias)':'')+(c.exc>0?' → abate-teto de '+brl(c.exc)+' (também sai da base do PSS e do IR).':' → abaixo do teto, sem retenção.')+(c.r13?(c.exc13>0?' 13º: '+brl(c.bt13)+' → abate-teto de '+brl(c.exc13)+'.':' 13º: abaixo do teto.'):'')):'Teto constitucional desligado.';
   $('#infoImp').textContent=c.imp?('Base do PSS: '+brl(c.imp.bp)+' → PSS '+brl(c.imp.pss)+'. Base do IR: '+brl(c.imp.bi)+' → IR '+brl(c.imp.ir.ir)+(c.imp.ir.red?' (já com redutor de '+brl(c.imp.ir.red)+')':'')+'.'+($('#iMol').checked?' Isento por moléstia grave.':'')):'';
   $('#info13').textContent=c.r13?('Exercício de '+c.r13.Y+': '+c.r13.auto+'/12 avos'+(c.r13.man?' (usando '+c.r13.avos+'/12 digitado)':'')+'. Base do 13º: '+brl(c.r13.base13)+' = '+(c.cred.filter(r=>r.m13v>0&&!r.gn).map(r=>(r.desc||r.cod||'rubrica')+' '+brl(r.m13v)+(mode13(r)==='prop'?' (proporcional)':' (integral)')).join(' + ')||'nenhuma rubrica marcada')+'. Impostos do 13º: base do PSS '+brl(c.r13.b13p)+' e base do IR '+brl(c.r13.b13i)+'. Meses contados: '+c.r13.det.filter(x=>x[2]).map(x=>String(x[0]+1).padStart(2,'0')).join(', ')+'.'):($('#i13on').checked?'Informe a data do óbito ou da saída para calcular os avos.':'');
   [...S.cred,...S.deb].filter(r=>r.cx===false).forEach(r=>{const e=document.querySelector('[data-calc="'+r.id+'"]');if(e)e.textContent='Fora do acerto';const b=document.getElementById(r.id);if(b)b.classList.add('off')});
