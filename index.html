@@ -157,7 +157,9 @@ const fd=d=>d.toLocaleDateString('pt-BR');
 const MESES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
 /* classifica crédito pela descrição (usado na leitura do contracheque e ao digitar a descrição) */
 function classif(o,ds){classif0(o,ds);o.m13=o.d13?'int':''}
-function classif0(o,ds){if(/abate.?teto|teto\s*constitucional/i.test(ds)&&!/natal|13[ºo°]/i.test(ds)){o.teto=false;o.pss=true;o.ir=true;o.d13=false;o.gn=false}
+/* rubrica de retenção do teto (abate-teto): não entra no 13º nem na base do teto; o 13º tem o seu próprio abate */
+const RT=r=>/abate.?teto|teto\s*constitucional|reten[cç][aã]o.*teto/i.test(r.desc||'')&&!/natal|13[ºo°]/i.test(r.desc||'');
+function classif0(o,ds){if(/abate.?teto|teto\s*constitucional|reten[cç][aã]o.*teto/i.test(ds)&&!/natal|13[ºo°]/i.test(ds)){o.teto=false;o.pss=true;o.ir=true;o.d13=false;o.gn=false}
   else if(/natal|13[ºo°]\s*sal|d[eé]cimo\s*terceiro|adiant.*1[ªa]|1[ªa]\s*parc/i.test(ds)){o.gn=true;o.on=false;o.prop=false;o.d13=false;o.pss=false;o.ir=false}
         else if(/pvtac|valoriza[cç][aã]o.*antigu|parc.*valor.*antigu/i.test(ds)){o.pss=false;o.ir=false;o.d13=true;o.teto=false}/* PVTAC: entra no 13º, mas não no PSS, no IR nem no teto */
         else if(/vpni|vantagem pessoal/i.test(ds)){o.pss=true;o.ir=true;o.d13=true}/* VPNI: entra em tudo */
@@ -172,13 +174,13 @@ function calc(){
     const rot=apos?'Aposentado: pago até o dia anterior ao óbito. ':tipo==='pens'?'Pensão: paga até o dia do óbito. ':'Pago até o dia do óbito ou da saída. ';
     if(base==='30'){const dd=dp>=ult||dp>=30?30:dp;fator=dd/30;diasTxt=dd+' DIAS';info=rot+'Dias pagos no mês: '+dd+' de 30 (fator '+fator.toFixed(4)+').'}
     else{fator=dp/ult;diasTxt=dp+'/'+ult+' DIAS';info=rot+'Dias pagos no mês: '+dp+' de '+ult+' (fator '+fator.toFixed(4)+').'}}
-  const L=arr=>arr.map(r=>{const v=pb(r.v),on=!!r.on,vp=(r.prop&&fator!=null)?R2(v*fator):v,dev=on?vp:0,m=mode13(r),im=r.i13||m,pk=k=>k==='prop'?vp:k==='int'?v:0;return Object.assign({},r,{vi:v,vp:vp,calc:dev,dev,m13v:pk(m),i13v:pk(im),s13:r.gn?(r.sg13==='pos'?v:-v):0})});
+  const L=arr=>arr.map(r=>{const v=pb(r.v),on=!!r.on,vp=(r.prop&&fator!=null)?R2(v*fator):v,dev=on?vp:0,m=mode13(r),im=r.i13||m,pk=k=>RT(r)?0:k==='prop'?vp:k==='int'?v:0;return Object.assign({},r,{vi:v,vp:vp,calc:dev,dev,m13v:pk(m),i13v:pk(im),s13:r.gn?(r.sg13==='pos'?v:-v):0})});
   const cred=L(S.cred.filter(r=>r.cx!==false)),deb=L(S.deb.filter(r=>r.cx!==false));
   const auto=$('#iAuto').checked,inat=tipo!=='ativo',pos13=$('#iPos13').checked,op={dep:Math.max(0,parseInt($('#iDep').value,10)||0),pens:R2(pb($('#iPens').value)),i65:$('#i65').checked&&inat,mol:$('#iMol').checked};
   /* teto constitucional: o que passa do teto nas rubricas marcadas é retido (abate-teto) e sai da base do PSS e do IR */
-  const tetoOn=$('#iTeto').checked,tetoV=pb($('#iTetoV').value)||TAB.teto,tetoM=fator!=null?Math.floor(tetoV*fator*100+1e-6)/100:tetoV,bt=R2(cred.filter(r=>r.on&&r.teto!==false&&!r.gn).reduce((a,r)=>a+r.dev,0)),exc=tetoOn?Math.max(0,R2(bt-tetoM)):0;/* mês proporcional: o teto também é proporcional aos dias */let exc13=0,bt13=0;
+  const tetoOn=$('#iTeto').checked,tetoV=pb($('#iTetoV').value)||TAB.teto,tetoM=fator!=null?Math.floor(tetoV*fator*100+1e-6)/100:tetoV,bt=R2(cred.filter(r=>r.on&&r.teto!==false&&!r.gn&&!RT(r)).reduce((a,r)=>a+r.dev,0)),exc=tetoOn?Math.max(0,R2(bt-tetoM)):0;/* mês proporcional: o teto também é proporcional aos dias */let exc13=0,bt13=0;
   /* contracheque que traz o abate-teto como crédito negativo: o valor passa a ser o calculado e já reduz a base do PSS e do IR */
-  const abR=cred.filter(r=>/abate.?teto|teto\s*constitucional/i.test(r.desc||'')&&!/natal|13[ºo°]/i.test(r.desc||'')&&!r.gn);abR.forEach(r=>{r.dev=r.on?-exc:0;r.calc=r.dev});const excB=abR.length?0:exc;
+  const abR=cred.filter(r=>RT(r)&&!r.gn);abR.forEach(r=>{r.dev=r.on?-exc:0;r.calc=r.dev});const excB=abR.length?0:exc;
   let imp=null;
   if(auto){const bp=Math.max(0,R2(cred.filter(r=>r.on&&r.pss&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),bi=Math.max(0,R2(cred.filter(r=>r.on&&r.ir&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),pss=pssCalc(bp,inat,pos13),ir=irCalc(bi,pss,op);imp={bp,bi,pss,ir}}
   /* 13º: avos de 1/12; mês com 15 dias ou mais de vida conta inteiro */
