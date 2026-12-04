@@ -182,7 +182,7 @@ function calc(){
   /* contracheque que traz o abate-teto como crédito negativo: o valor passa a ser o calculado e já reduz a base do PSS e do IR */
   const abR=cred.filter(r=>RT(r)&&!r.gn);abR.forEach(r=>{r.dev=r.on?-exc:0;r.calc=r.dev});const excB=abR.length?0:exc;
   let imp=null;
-  if(auto){const bp=Math.max(0,R2(cred.filter(r=>r.on&&r.pss&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),bi=Math.max(0,R2(cred.filter(r=>r.on&&r.ir&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),pss=pssCalc(bp,inat,pos13),ir=irCalc(bi,pss,op);imp={bp,bi,pss,ir}}
+  if(auto){const bp=Math.max(0,R2(cred.filter(r=>r.on&&(r.pss||RT(r))&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),bi=Math.max(0,R2(cred.filter(r=>r.on&&(r.ir||RT(r))&&!r.gn).reduce((a,r)=>a+r.dev,0)-excB)),pss=pssCalc(bp,inat,pos13),ir=irCalc(bi,pss,op);imp={bp,bi,pss,ir}}
   /* 13º: avos de 1/12; mês com 15 dias ou mais de vida conta inteiro */
   let r13=null;
   if($('#i13on').checked&&ob){
