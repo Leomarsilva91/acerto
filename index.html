@@ -174,7 +174,7 @@ function calc(){
     const rot=apos?'Aposentado: pago até o dia anterior ao óbito. ':tipo==='pens'?'Pensão: paga até o dia do óbito. ':'Pago até o dia do óbito ou da saída. ';
     if(base==='30'){const dd=dp>=ult||dp>=30?30:dp;fator=dd/30;diasTxt=dd+' DIAS';info=rot+'Dias pagos no mês: '+dd+' de 30 (fator '+fator.toFixed(4)+').'}
     else{fator=dp/ult;diasTxt=dp+'/'+ult+' DIAS';info=rot+'Dias pagos no mês: '+dp+' de '+ult+' (fator '+fator.toFixed(4)+').'}}
-  const L=arr=>arr.map(r=>{const v=pb(r.v),on=!!r.on,vp=(r.prop&&fator!=null)?R2(v*fator):v,dev=on?vp:0,m=mode13(r),im=r.i13||m,pk=k=>RT(r)?0:k==='prop'?vp:k==='int'?v:0;return Object.assign({},r,{vi:v,vp:vp,calc:dev,dev,m13v:pk(m),i13v:pk(im),s13:r.gn?(r.sg13==='pos'?v:-v):0})});
+  const L=arr=>arr.map(r=>{const v=pb(r.v),on=!!r.on,vp=(r.prop&&fator!=null)?R2(v*fator):v,dev=(on&&!r.gn)?vp:0,/* adiantamento do 13º (valor a ser abatido) nunca entra como valor devido */m=mode13(r),im=r.i13||m,pk=k=>RT(r)?0:k==='prop'?vp:k==='int'?v:0;return Object.assign({},r,{vi:v,vp:vp,calc:dev,dev,m13v:pk(m),i13v:pk(im),s13:r.gn?(r.sg13==='pos'?v:-v):0})});
   const cred=L(S.cred.filter(r=>r.cx!==false)),deb=L(S.deb.filter(r=>r.cx!==false));
   const auto=$('#iAuto').checked,inat=tipo!=='ativo',pos13=$('#iPos13').checked,op={dep:Math.max(0,parseInt($('#iDep').value,10)||0),pens:R2(pb($('#iPens').value)),i65:$('#i65').checked&&inat,mol:$('#iMol').checked};
   /* teto constitucional: o que passa do teto nas rubricas marcadas é retido (abate-teto) e sai da base do PSS e do IR */
