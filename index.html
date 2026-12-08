@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 </style></head><body>
 <div class="top noprt"><button class="btn sm" onclick="history.back()" type="button">← Voltar</button><b>Acerto de servidor</b></div>
 <div class="wrap">
-<div><h1>Acerto de servidor</h1><span class="muted sm">Pagamento proporcional até a data do óbito ou da saída, e 13º salário (gratificação natalina) em avos. Também calcula diferença de pagamento (recebeu a mais ou a menos), por período.</span></div>
+<div><h1>Acerto de servidor</h1><span class="muted sm">Pagamento proporcional até a data do óbito ou da saída, e 13º salário (gratificação natalina) em avos. Também calcula diferença de pagamento (recebeu a mais ou a menos), por período, e concessão de pensão nova.</span></div>
 
 <div class="card noprt mfal" id="cLer"><h2>1. Contracheque (opcional)</h2>
 <span class="muted sm">Envie o PDF ou uma foto do contracheque ou da ficha financeira (com vários meses). O app lê as rubricas e preenche as listas abaixo. Você sempre pode corrigir ou digitar à mão.</span>
@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 <div class="g2">
 <label class="f">Servidor (opcional, só para o relatório)<input id="iNome" maxlength="80" autocomplete="off"></label>
 <label class="f">Matrícula (opcional)<input id="iMat" maxlength="20" autocomplete="off"></label>
-<label class="f">Tipo de acerto<select id="iModo"><option value="fal">Falecimento ou saída (proporcional e meses depois)</option><option value="dif">Diferença de pagamento (recebeu a mais ou a menos)</option></select></label>
+<label class="f">Tipo de acerto<select id="iModo"><option value="fal">Falecimento ou saída (proporcional e meses depois)</option><option value="dif">Diferença de pagamento (recebeu a mais ou a menos)</option><option value="pen">Concessão de pensão (pensão nova: proporcional, atrasados e 13º)</option></select></label>
 <label class="f mfal">Situação do pagamento<select id="iSit"><option value="1">1. Recebeu o mês do óbito (acerto com diferença)</option><option value="2">2. Não recebeu o mês do óbito (só o proporcional)</option><option value="3">3. Recebeu o mês do óbito e meses depois (sem saber do óbito)</option></select></label>
 <label class="f mfal">Tipo de pagamento<select id="iTipo"><option value="ativo">Servidor ativo: até o dia do óbito ou da saída</option><option value="pens">Pensão: até o dia do óbito</option><option value="apos">Aposentado: até o dia anterior ao óbito</option></select></label>
 <label class="f mfal">Data do óbito ou da saída<input id="iObito" type="date"></label>
@@ -120,6 +120,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 <span class="muted sm">O cálculo automático usa as tabelas de 2026.</span></div></details>
 <div id="pl_pd" class="sec"></div><div class="row"><button class="btn sm" data-padd="pd:c" type="button">+ Rubrica de crédito</button><button class="btn sm" data-padd="pd:d" type="button">+ Rubrica de desconto</button><button class="btn sm" data-pauto="pss" type="button">+ PSS (automático)</button><button class="btn sm" id="bIrAuto" data-pauto="ir" type="button" style="display:none">+ IR (automático)</button></div><div id="pn_pd" class="sm muted"></div></div>
 
+
+<div class="card sec noprt" id="cPen" style="display:none"><h2>Concessão de pensão (EC 103/2019)</h2><span class="muted sm">Para lançar uma pensão nova: o primeiro mês proporcional (mês de 30 dias, contando o dia de início), os meses atrasados (até 5 anos) e o 13º. O resultado sai em duas partes, uma abaixo da outra: <b>1. Concessão</b> (como a pensão foi calculada) e <b>2. Cálculos</b> (o acerto mês a mês ou por ano).</span><div id="penF" class="sec"></div></div>
 
 <div class="card sec noprt" id="cFin"><details class="fold"><summary>Linhas finais do quadro (editar códigos, nomes e valores)</summary><p class="sm muted" style="margin:6px 0">São as linhas no fim do resultado. O código e o nome podem ser trocados. O valor fica vazio para ser automático (débito ou crédito pendente) ou você digita o valor. Dá para adicionar ou remover linhas.</p><div id="lFin" class="sec"></div><button class="btn sm" data-add="fin" type="button" style="justify-self:start;margin-top:8px">+ Linha final</button></details></div>
 
@@ -243,7 +245,7 @@ function quadro(c){if(c.sit==='2')return quadro2(c);const ob=c.ob,mes=ob?MESES[o
   h+=S.fin.map(r=>fr(esc(r.cod),esc(r.desc),finV(r,d),r.k==='dev'&&d<0&&String(r.v).trim()==='')).join('')+'</tbody></table>';
   const av13=(c.syn.some(x=>x.g)&&c.T.rend13.rec>0)?'<p class="sm noprt" style="color:var(--bad);font-weight:700">Atenção: há 13º recebido, mas o desconto de PSS/IR do 13º que já foi pago não foi lançado. O quadro mostra só o valor correto, sem o recebido, e o valor a devolver sai maior que o real. Lance em 4. Descontos: Campo “descontos do 13º”, tratamento “PSS do 13º (automático)” ou “IR do 13º (automático)”, com o valor recebido.</p>':'';
   return av13+h+'<p class="sm muted">Diferença = valor a receber − valor recebido. Nos descontos, diferença negativa é o que foi descontado a maior. Diferença final negativa: valor a devolver. Positiva: saldo a favor do servidor.</p>'}
-function recalc(){const modo=$('#iModo').value;showModo(modo);if(modo==='dif')return recalcDif();const c=calc(),ob=c.ob;updPcalc(c.PC,'pp');
+function recalc(){const modo=$('#iModo').value;showModo(modo);if(modo==='pen')return window.recalcPen?recalcPen():void 0;if(modo==='dif')return recalcDif();const c=calc(),ob=c.ob;updPcalc(c.PC,'pp');
   $('#infoDias').textContent=ob?('Data: '+fd(ob)+'. '+c.info):'Informe a data do óbito ou da saída.';
   $('#cPos').style.display=c.sit==='3'?'':'none';$('#b13').style.display=$('#i13on').checked?'':'none';$('#bImp').style.display=$('#iAuto').checked?'':'none';
   $('#infoTeto').textContent=c.tetoOn?('Soma das rubricas que entram no teto: '+brl(c.bt)+' · teto do mês: '+brl(c.tetoM)+(c.tetoM!==c.tetoV?' (teto de '+brl(c.tetoV)+' proporcional aos dias)':'')+(c.exc>0?' → abate-teto de '+brl(c.exc)+' (também sai da base do PSS e do IR).'+(c.abN?'':' Lance a rubrica “Abate teto” nos créditos (toque no botão abaixo) para o líquido refletir o abate.'):' → abaixo do teto, sem retenção.')+(c.r13?(c.exc13>0?' 13º: '+brl(c.bt13)+' → abate-teto de '+brl(c.exc13)+'.':' 13º: abaixo do teto.'):'')):'Teto constitucional desligado.';
@@ -363,7 +365,7 @@ function updPcalc(PC,k){PC.rubs.forEach(r=>{const e=document.querySelector('[dat
   const n=document.getElementById('pn_'+k);if(!n)return;let t=PC.n?('Período: '+ymF(PC.ini)+' a '+ymF(PC.fim)+' ('+PC.n+(PC.n>1?' meses':' mês')+').'):(k==='pp'?'Informe a data do óbito e o mês final para gerar os meses.':'Informe o mês inicial e o mês final para gerar os meses.');
   if(k==='pd'&&PC.n){const o=difOpt();if(o.pss&&PC.temBaseP&&!PC.anyP)t+=' Atenção: nenhuma rubrica de desconto está como “PSS (automático)”, então o PSS correto não está sendo calculado. Toque em “+ PSS (automático)”.';if(o.ir&&!PC.anyI)t+=' Atenção: nenhuma rubrica de desconto está como “IR (automático)”.';if((o.pss||o.ir)&&PC.ms.some(m=>+m.slice(0,4)!==TAB.ano))t+=' Atenção: o cálculo automático usa as tabelas de '+TAB.ano+'; há meses de outros anos neste período, então confira o PSS e o IR desses meses.'}
   n.textContent=t}
-function showModo(m){const d=m==='dif';document.querySelectorAll('.mfal').forEach(e=>e.style.display=d?'none':'');$('#cDif').style.display=d?'':'none';$('#infoDias').style.display=d?'none':''}
+function showModo(m){const d=m==='dif',p=m==='pen';document.querySelectorAll('.mfal').forEach(e=>e.style.display=d||p?'none':'');$('#cDif').style.display=d?'':'none';$('#infoDias').style.display=d||p?'none':'';const cp=$('#cPen');if(cp)cp.style.display=p?'':'none';$('#cFin').style.display=p?'none':'';['iNome','iMat'].forEach(i=>{const l=$('#'+i).closest('label');if(l)l.style.display=p?'none':''})}
 function mesH(PC,dif){if(!PC.n)return'';const ap=dif&&PC.anyP,ai=dif&&PC.anyI;return '<details class="fold noprt" style="margin-top:10px"><summary>Mês a mês</summary><div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Mês</th><th class="n">Líquido recebido</th>'+(dif?'<th class="n">Líquido correto</th><th class="n">Diferença</th>':'')+(ap?'<th class="n">Base do PSS</th><th class="n">PSS correto</th>':'')+(ai?'<th class="n">Base do IR</th><th class="n">IR correto</th>':'')+'</tr></thead><tbody>'+PC.mm.map(x=>'<tr><td>'+ymF(x.m)+'</td><td class="n">'+nf(x.rec)+'</td>'+(dif?'<td class="n">'+nf(x.cor)+'</td><td class="n">'+nf(x.dif)+'</td>':'')+(ap?'<td class="n">'+nf(x.bp)+'</td><td class="n">'+nf(x.pss)+'</td>':'')+(ai?'<td class="n">'+nf(x.bi)+'</td><td class="n">'+nf(x.ir)+'</td>':'')+'</tr>').join('')+'</tbody></table></div></details>'}
 function quadroDif(PC){const tr=(cod,desc,a,b,d)=>'<tr><td style="text-align:center">'+esc(cod||'')+'</td><td>'+esc(desc||'')+'</td><td class="n">'+nf(a)+'</td><td class="n">'+nf(b)+'</td><td class="n">'+nf(d)+'</td></tr>',st=(t,a,b,d)=>'<tr class="st"><td colspan="2" style="text-align:center">'+t+'</td><td class="n">'+nf(a)+'</td><td class="n">'+nf(b)+'</td><td class="n">'+nf(d)+'</td></tr>';
   const cr=PC.rubs.filter(r=>r.tipo!=='d'),de=PC.rubs.filter(r=>r.tipo==='d'),sm=(a,f)=>R2(a.reduce((x,r)=>x+f(r),0)),lin=r=>tr(r.cod,(r.desc||'Rubrica')+(r.act?' (correto calculado)':''),r.recT,r.corT,R2(r.corT-r.recT));
@@ -477,4 +479,132 @@ $('#bEsq').onclick=()=>{if(!confirm('Esquecer as marcações lembradas de cada c
 $('#stMem').textContent='Este computador guarda o acerto em andamento e as marcações de cada código de rubrica. Use “Novo acerto” ao terminar, para não deixar dados de servidor na tela.';
 $('#tabs').innerHTML=tabsH();
 lists();
-</script></body></html>
+</script>
+<script>
+/* ===== Concessão de pensão (EC 103/2019): concessão + cálculos (proporcional do 1º mês, atrasados, 13º, PSS e IR) ===== */
+(function(){
+const PK='acerto:pensao';
+const nid=()=>'pr'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const novaRub=o=>Object.assign({id:nid(),cod:'',desc:'',v:'',como:'cota',pcod:'',pdesc:'',gcod:'',gdesc:'',pss:true,g13:true,mud:[]},o||{});
+const PDEF=()=>({proc:'',inst:'',benef:'',mat:'',ini:'',fim:'',req:'',tipo:'geral',nDep:'1',nP:'1',cota:'60',sm:'1.621,00',teto:true,modo:'unica',
+ pcod:'953',pdesc:'DIF. PENSÃO CIVIL - LEI 8112/90, ART. 23, CAPUT EC 103/2019',gcod:'847',gdesc:'GRAT. NATALINA – PENSÃO CIVIL',
+ rubs:[novaRub({cod:'560',desc:'Subsídio art. 39 §4º da CF'}),novaRub({cod:'293',desc:'VPNI - Adicional de Tempo de Serviço'}),novaRub({cod:'460',desc:'PVTAC',como:'integral',pss:false,pcod:'463',pdesc:'DIF. PVTAC - Parcela de Valorização de Antiguidade',gcod:'893',gdesc:'GRAT. NATALINA – PVTAC'})],
+ pss:true,psscod:'99296',pssdesc:'PSS – BENEFICIÁRIO PENSÃO CIVIL',pss13:false,pss13cod:'',pss13desc:'PSS – GRAT. NATALINA – PENSÃO CIVIL',
+ ir:false,ircod:'99191',irdesc:'IR – APOSENTADO / P. CIVIL',ir13cod:'99193',ir13desc:'IR – GRAT. NATALINA – APOSENTADO / P. CIVIL',dep:'',i65:false,mol:false,g13fim:false,vis:'auto'});
+let P=Object.assign(PDEF(),lsG(PK)||{});
+const sv=()=>lsS(PK,P);
+const TIPOS={geral:'Regra geral: 50% + 10% por dependente (até 100%)',defic:'Dependente inválido ou com deficiência: 100% até o teto do RGPS + cota sobre o que passa',acum:'Com acumulação de benefícios: regra geral reduzida pelas faixas do salário mínimo',manual:'Outra: digitar a cota (%)'};
+const ck=(k,lab,dica)=>`<label class="row" style="font-size:14px;cursor:pointer"><input type="checkbox" data-pf="${k}" ${P[k]?'checked':''} style="width:22px;height:22px;min-height:0"> ${lab}${dica?`<small class="dica">${dica}</small>`:''}</label>`;
+const tx=(k,lab,at,dica)=>`<label class="f">${lab}<input data-pf="${k}" value="${esc(P[k])}" ${at||''}>${dica?`<small class="dica">${dica}</small>`:''}</label>`;
+const h3=t=>`<h3 style="margin:6px 0 0;font-size:16px">${t}</h3>`;
+function rubH(r){const pago=r.como!=='fica',sp=pago&&(r.como==='integral'||P.modo==='todas');
+ return `<div class="rb${pago?'':' off'}"><div class="l1"><input data-pr="${r.id}:cod" value="${esc(r.cod)}" placeholder="Código" aria-label="Código"><input data-pr="${r.id}:desc" value="${esc(r.desc)}" placeholder="Nome da rubrica" aria-label="Nome da rubrica"><input data-pr="${r.id}:v" value="${esc(r.v)}" inputmode="decimal" placeholder="Valor" aria-label="Valor"></div>
+ <div class="row" style="gap:10px"><select data-pr="${r.id}:como" aria-label="Como entra na pensão" style="width:auto"><option value="cota"${r.como==='cota'?' selected':''}>Entra na cota da pensão</option><option value="integral"${r.como==='integral'?' selected':''}>Paga integral (ex.: PVTAC)</option><option value="fica"${r.como==='fica'?' selected':''}>Fica no instituidor</option></select>${pago?`<label class="row" style="font-size:14px;cursor:pointer"><input type="checkbox" data-pr="${r.id}:pss" ${r.pss?'checked':''} style="width:22px;height:22px;min-height:0"> PSS</label><label class="row" style="font-size:14px;cursor:pointer"><input type="checkbox" data-pr="${r.id}:g13" ${r.g13?'checked':''} style="width:22px;height:22px;min-height:0"> 13º</label>`:''}<button class="btn sm bad" data-pdel="${r.id}" type="button">Excluir</button></div>
+ ${sp?`<div class="g2"><label class="f">Rubrica de pagamento<input data-pr="${r.id}:pcod" value="${esc(r.pcod)}" placeholder="${esc(r.cod)}"></label><label class="f">Nome no pagamento<input data-pr="${r.id}:pdesc" value="${esc(r.pdesc)}" placeholder="${esc(r.desc)}"></label><label class="f">Rubrica do 13º<input data-pr="${r.id}:gcod" value="${esc(r.gcod)}"></label><label class="f">Nome do 13º<input data-pr="${r.id}:gdesc" value="${esc(r.gdesc)}" placeholder="GRAT. NATALINA – ${esc(r.desc)}"></label></div>`:''}
+ ${(r.mud||[]).map((m,i)=>`<div class="row"><span class="sm">Mudou a partir de</span><input type="month" data-pm="${r.id}:${i}:de" value="${esc(m.de)}" style="width:auto"><input data-pm="${r.id}:${i}:v" value="${esc(m.v)}" inputmode="decimal" placeholder="Novo valor" style="width:140px"><button class="btn sm bad" data-pmdel="${r.id}:${i}" type="button">Excluir</button></div>`).join('')}
+ <button class="btn sm" data-pmadd="${r.id}" type="button" style="justify-self:start">+ Mudou de valor a partir de um mês</button></div>`}
+function drawForm(){const el=$('#penF');if(!el)return;
+ el.innerHTML=`<details class="fold" open><summary>Dados do processo</summary><div class="g2" style="margin-top:8px">${tx('proc','Processo','maxlength="40"')}${tx('inst','Instituidor','maxlength="80"')}${tx('benef','Beneficiário(s)','maxlength="120"')}${tx('mat','Matrícula','maxlength="20"')}</div></details>
+ ${h3('Tipo de pensão (EC 103/2019)')}
+ <label class="f">Tipo<select data-pf="tipo">${Object.keys(TIPOS).map(k=>`<option value="${k}"${P.tipo===k?' selected':''}>${TIPOS[k]}</option>`).join('')}</select></label>
+ <div class="g2">${P.tipo==='manual'?tx('cota','Cota da pensão (%)','inputmode="decimal"'):tx('nDep','Número de dependentes (para a cota)','inputmode="numeric"','Cota = 50% + 10% por dependente, até 100%.')}${tx('nP','Número de pensionistas (divide a pensão)','inputmode="numeric"')}${P.tipo==='acum'?tx('sm','Salário mínimo (R$)','inputmode="decimal"','Usado nas faixas de redução da acumulação.'):''}</div>
+ ${h3('Concessão')}
+ <div class="g2"><label class="f">Início da pensão (data do óbito ou da concessão)<input type="date" data-pf="ini" value="${esc(P.ini)}"></label><label class="f">Pagar até o mês (último mês do acerto)<input type="month" data-pf="fim" value="${esc(P.fim)}"></label><label class="f">Data do pedido ou da ação (opcional)<input type="date" data-pf="req" value="${esc(P.req)}"><small class="dica">Prescrição: paga no máximo os 5 anos antes desta data. Vazio: paga desde o início.</small></label></div>
+ ${ck('teto','Limitar ao teto constitucional ('+brl(TAB.teto)+') o que entra na cota','O que é "Paga integral" (como a PVTAC) fica fora do teto.')}
+ <div id="penInfo" class="sm muted"></div>
+ ${h3('Rubricas do instituidor (aposentadoria)')}<span class="muted sm">Lance as rubricas da aposentadoria do instituidor e o valor do mês. <b>Entra na cota</b>: compõe a base da pensão (recebe o percentual). <b>Paga integral</b>: paga inteira, fora da cota e do teto (ex.: PVTAC). <b>Fica no instituidor</b>: só aparece no quadro. Se o valor mudou (reajuste, paridade), use “Mudou de valor”.</span>
+ <div class="sec">${P.rubs.map(rubH).join('')}</div><div class="row"><button class="btn sm" data-padd="1" type="button">+ Rubrica do instituidor</button></div>
+ ${h3('Como pagar a pensão')}
+ <label class="f">Forma<select data-pf="modo"><option value="unica"${P.modo==='unica'?' selected':''}>Em uma rubrica só (a cota toda junta)</option><option value="todas"${P.modo==='todas'?' selected':''}>Em cada rubrica, separada</option></select></label>
+ ${P.modo==='unica'?`<div class="g2">${tx('pcod','Rubrica da pensão')}${tx('pdesc','Nome da rubrica da pensão')}${tx('gcod','Rubrica do 13º da pensão')}${tx('gdesc','Nome do 13º da pensão')}</div>`:'<span class="muted sm">Preencha a rubrica de pagamento e a do 13º em cada rubrica acima. Vazio: usa o código e o nome do instituidor.</span>'}
+ ${ck('g13fim','Pagar também o 13º do último ano, mesmo sem chegar a dezembro','Deixe desmarcado se o 13º desse ano vai ser pago em dezembro, na folha normal.')}
+ ${h3('Descontos')}
+ ${ck('pss','Calcular o PSS (pensionista: só sobre o que passa do teto do RGPS)')}
+ ${P.pss?`<div class="g2">${tx('psscod','Rubrica do PSS')}${tx('pssdesc','Nome do PSS')}</div>${ck('pss13','Calcular também o PSS sobre o 13º')}${P.pss13?`<div class="g2">${tx('pss13cod','Rubrica do PSS do 13º')}${tx('pss13desc','Nome do PSS do 13º')}</div>`:''}`:''}
+ ${ck('ir','Calcular o imposto de renda','Deixe desmarcado se o IR é descontado no sistema sobre o total recebido.')}
+ ${P.ir?`<div class="g2">${tx('ircod','Rubrica do IR')}${tx('irdesc','Nome do IR')}${tx('ir13cod','Rubrica do IR do 13º')}${tx('ir13desc','Nome do IR do 13º')}${tx('dep','Nº de dependentes no IR','inputmode="numeric" placeholder="0"')}</div>${ck('i65','Maior de 65 anos')}${ck('mol','Isento de IR (moléstia grave)')}`:''}`}
+/* ---------- cálculo ---------- */
+const pym=s=>{const m=/^(\d{4})-(\d{2})/.exec(s||'');return m?(+m[1])*12+(+m[2]-1):null};
+const ymL=i=>MESES[i%12].slice(0,3)+'/'+Math.floor(i/12);
+function vAt(r,i){let v=pb(r.v),best=-1;(r.mud||[]).forEach(m=>{const k=pym(m.de);if(k!=null&&k<=i&&k>=best&&String(m.v).trim()!==''){best=k;v=pb(m.v)}});return v}
+const cotaPct=()=>P.tipo==='manual'?Math.max(0,Math.min(100,pb(P.cota))):Math.min(100,50+10*Math.max(0,parseInt(P.nDep)||0));
+/* acumulação (art. 24, §2º, EC 103): 100% até 1 SM, 60% de 1 a 2 SM, 40% de 2 a 3, 20% de 3 a 4, 10% acima de 4 */
+function faixaAcum(v){const s=pb(P.sm)||1621,F=[[1,1],[2,.6],[3,.4],[4,.2],[Infinity,.1]];let t=0,lo=0;F.forEach(([k,a])=>{const hi=k*s;if(v>lo)t+=(Math.min(v,hi)-lo)*a;lo=hi});return t}
+function cheio(i,nP,f){const cotaR=P.rubs.filter(r=>r.como==='cota'),intR=P.rubs.filter(r=>r.como==='integral');
+ const raw=cotaR.reduce((a,r)=>a+vAt(r,i),0),cap=P.teto?Math.min(raw,TAB.teto):raw,rgps=TAB.pss.teto;
+ const pen=P.tipo==='defic'?Math.min(cap,rgps)+Math.max(0,cap-rgps)*f:cap*f,k=raw>0?pen/raw:0;
+ let L=[];
+ if(P.modo==='unica'){const sb=fl=>cotaR.filter(fl).reduce((a,r)=>a+vAt(r,i),0)*k/nP;L.push({key:'pen',cod:P.pcod,desc:P.pdesc||'Pensão civil',v:pen/nP,pssV:sb(r=>r.pss),g13V:sb(r=>r.g13),p13V:sb(r=>r.pss&&r.g13),gcod:P.gcod,gdesc:P.gdesc||'GRAT. NATALINA – PENSÃO'})}
+ else cotaR.forEach(r=>{const v=vAt(r,i)*k/nP;L.push({key:r.id,cod:r.pcod||r.cod,desc:r.pdesc||r.desc,v,pssV:r.pss?v:0,g13V:r.g13?v:0,p13V:r.pss&&r.g13?v:0,gcod:r.gcod,gdesc:r.gdesc||'GRAT. NATALINA – '+(r.pdesc||r.desc)})});
+ intR.forEach(r=>{const v=vAt(r,i)/nP;L.push({key:r.id,cod:r.pcod||r.cod,desc:r.pdesc||r.desc,v,pssV:r.pss?v:0,g13V:r.g13?v:0,p13V:r.pss&&r.g13?v:0,gcod:r.gcod,gdesc:r.gdesc||'GRAT. NATALINA – '+(r.pdesc||r.desc)})});
+ let red=1;if(P.tipo==='acum'){const T=L.reduce((a,l)=>a+l.v,0);red=T>0?faixaAcum(T)/T:1;L=L.map(l=>({...l,v:l.v*red,pssV:l.pssV*red,g13V:l.g13V*red,p13V:l.p13V*red}))}
+ return{L,raw,cap,pen,red}}
+function penCalc(){const ini=pd(P.ini),fimI=pym(P.fim);if(!ini||fimI==null)return{err:'Informe o início da pensão e o mês final do acerto.'};
+ let st=new Date(ini),presc=null;const rq=pd(P.req);if(rq){const lim=new Date(rq.getFullYear()-5,rq.getMonth(),rq.getDate());if(lim>st){st=lim;presc=lim}}
+ const i0=st.getFullYear()*12+st.getMonth();if(fimI<i0)return{err:'O mês final é anterior ao início da pensão.'};
+ const n=fimI-i0+1;if(n>120)return{err:'Período muito longo (mais de 10 anos). Confira as datas.'};
+ const d1=Math.min(st.getDate(),30),dias1=30-d1+1,nP=Math.max(1,parseInt(P.nP)||1),pct=cotaPct(),f=pct/100,io={dep:parseInt(P.dep)||0,pens:0,i65:!!P.i65,mol:!!P.mol};
+ const M=[];for(let i=i0;i<=fimI;i++){const fat=i===i0?dias1/30:1,F=cheio(i,nP,f),lines=F.L.map(l=>({...l,vm:R2(l.v*fat)}));
+  const bruto=R2(lines.reduce((a,l)=>a+l.vm,0)),pssB=R2(lines.reduce((a,l)=>a+l.pssV*fat,0)),pss=P.pss?pssCalc(pssB,true,false):0,ir=P.ir?irCalc(bruto,pss,io).ir:0;
+  M.push({i,fat,dias:i===i0?dias1:30,lines,bruto,pssB,pss,ir,F})}
+ const G={},ys=[...new Set(M.map(m=>Math.floor(m.i/12)))];
+ ys.forEach(y=>{const L=M.filter(m=>Math.floor(m.i/12)===y),last=L[L.length-1];if(last.i%12!==11&&!(P.g13fim&&y===Math.floor(fimI/12)))return;const av=L.filter(m=>m.dias>=15).length;if(!av)return;
+  const ls=last.F.L.filter(l=>l.g13V>0).map(l=>({key:l.key,cod:l.gcod,desc:l.gdesc,v:R2(l.g13V*av/12),p:R2(l.p13V*av/12)})),tot=R2(ls.reduce((a,l)=>a+l.v,0)),pb13=R2(ls.reduce((a,l)=>a+l.p,0)),pss13=P.pss&&P.pss13?pssCalc(pb13,true,false):0,ir13=P.ir?irCalc(tot,pss13,io).ir:0;
+  G[last.i]={y,av,ls,tot,pss13,ir13}});
+ return{M,G,i0,fimI,n,d1,dias1,presc,nP,pct,f,st}}
+/* ---------- quadros ---------- */
+function concH(C){const m=C.M[0],F=m.F,cf=P.rubs.filter(r=>r.como!=='fica'),tot=R2(P.rubs.reduce((a,r)=>a+vAt(r,C.i0),0)),indiv=R2(F.L.reduce((a,l)=>a+l.v,0)),intT=R2(P.rubs.filter(r=>r.como==='integral').reduce((a,r)=>a+vAt(r,C.i0),0));
+ const tr=(a,b)=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`,COMO={cota:'Entra na cota',integral:'Paga integral',fica:'Fica no instituidor'};
+ let h=`<table class="q"><thead><tr><th>RUBRICA</th><th>APOSENTADORIA DO INSTITUIDOR (${esc(ymL(C.i0))})</th><th class="n">VALOR</th><th>COMO ENTRA</th></tr></thead><tbody>${P.rubs.map(r=>`<tr><td style="text-align:center">${esc(r.cod)}</td><td>${esc(r.desc)}</td><td class="n">${nf(vAt(r,C.i0))}</td><td>${COMO[r.como]}</td></tr>`).join('')}<tr class="st"><td colspan="2" style="text-align:center">TOTAL</td><td class="n">${nf(tot)}</td><td></td></tr></tbody></table>`;
+ h+=`<table class="q" style="margin-top:10px"><thead><tr><th colspan="2">DADOS DA CONCESSÃO</th></tr></thead><tbody>`+
+  tr('Tipo de pensão',esc(TIPOS[P.tipo]))+tr('Cota da pensão',C.pct+'%'+(P.tipo!=='manual'?' (50% + 10% × '+(parseInt(P.nDep)||0)+' dependente'+((parseInt(P.nDep)||0)===1?'':'s')+')':''))+tr('Número de pensionistas',C.nP)+
+  tr('Base da cota (rubricas que entram na cota)',nf(F.raw))+(P.teto&&F.cap<F.raw?tr('Base limitada ao teto constitucional',nf(F.cap)):'')+
+  (P.tipo==='defic'?tr('Parte até o teto do RGPS ('+nf(TAB.pss.teto)+'), 100%',nf(Math.min(F.cap,TAB.pss.teto)))+tr('Parte acima do teto do RGPS × '+C.pct+'%',nf(R2(Math.max(0,F.cap-TAB.pss.teto)*C.f))):'')+
+  tr('Pensão civil (cota), total',nf(R2(F.pen)))+tr('Pensão civil (cota), individual',nf(R2(F.pen/C.nP)))+(intT?tr('Parcelas pagas integralmente (ex.: PVTAC), individual',nf(R2(intT/C.nP))):'')+
+  (P.tipo==='acum'?tr('Redução por acumulação (faixas do salário mínimo)',(F.red*100).toFixed(2).replace('.',',')+'% do valor'):'')+
+  tr('<b>Pensão total individual (mês cheio)</b>','<b>'+nf(indiv)+'</b>')+tr('Início da pensão',fd(pd(P.ini))+(C.presc?' · pago a partir de '+fd(C.presc)+' (prescrição de 5 anos)':''))+
+  tr('Primeiro mês',C.dias1+' dias de 30 (do dia '+C.d1+' ao dia 30)')+tr('Pensão proporcional do 1º mês',nf(m.bruto))+(P.pss?tr('PSS do mês cheio',nf(pssCalc(R2(F.L.reduce((a,l)=>a+l.pssV,0)),true,false))):'')+
+  tr('Período do acerto',esc(ymL(C.i0))+' a '+esc(ymL(C.fimI))+' ('+C.n+' '+(C.n===1?'mês':'meses')+')')+'</tbody></table>';
+ return h}
+function quadroPen(C){const ano=P.vis==='ano'||(P.vis==='auto'&&C.n>12),Y=i=>Math.floor(i/12);
+ const cols=ano?[...new Set(C.M.map(m=>Y(m.i)))].map(y=>({lab:'ANO '+y+' ('+C.M.filter(m=>Y(m.i)===y).length+' m)',has:i=>Y(i)===y})):C.M.map(m=>({lab:MESES[m.i%12]+' DE '+Y(m.i)+(m.fat<1?' ('+m.dias+' dias)':''),has:i=>i===m.i}));
+ const sC=fn=>cols.map(c=>R2(C.M.filter(m=>c.has(m.i)).reduce((a,m)=>a+fn(m),0))),sG=fn=>cols.map(c=>R2(Object.keys(C.G).filter(i=>c.has(+i)).reduce((a,i)=>a+fn(C.G[i]),0))),S1=a=>R2(a.reduce((x,y)=>x+y,0));
+ const row=(cod,desc,v)=>`<tr><td style="text-align:center">${esc(cod||'')}</td><td>${esc(desc||'')}</td>${v.map(x=>'<td class="n">'+nf(x)+'</td>').join('')}<td class="n">${nf(S1(v))}</td></tr>`,st=(t,v,c)=>`<tr class="${c||'st'}"><td colspan="2" style="text-align:center">${t}</td>${v.map(x=>'<td class="n">'+nf(x)+'</td>').join('')}<td class="n">${nf(S1(v))}</td></tr>`,sc=t=>`<tr class="sc"><td colspan="${cols.length+3}">${t}</td></tr>`;
+ const K=[];C.M.forEach(m=>m.lines.forEach(l=>{if(!K.find(k=>k.key===l.key))K.push(l)}));
+ let h='<table class="q"><thead><tr><th>RUBRICAS</th><th>DESCRIÇÃO</th>'+cols.map(c=>'<th class="n">'+esc(c.lab)+'</th>').join('')+'<th class="n">TOTAL</th></tr></thead><tbody>';
+ K.forEach(k=>h+=row(k.cod,k.desc,sC(m=>(m.lines.find(l=>l.key===k.key)||{}).vm||0)));
+ P.rubs.filter(r=>r.como==='fica').forEach(r=>h+=`<tr><td style="text-align:center">${esc(r.cod)}</td><td>${esc(r.desc)}</td><td colspan="${cols.length+1}" style="text-align:center" class="muted">Fica no instituidor</td></tr>`);
+ const bru=sC(m=>m.bruto);h+=st('TOTAL BRUTO',bru);
+ const GK=[];Object.values(C.G).forEach(g=>g.ls.forEach(l=>{if(!GK.find(k=>k.key===l.key))GK.push(l)}));let gt=cols.map(()=>0);
+ if(GK.length){h+=sc('13º SALÁRIO (GRATIFICAÇÃO NATALINA)');GK.forEach(k=>h+=row(k.cod,k.desc,sG(g=>(g.ls.find(l=>l.key===k.key)||{}).v||0)));gt=sG(g=>g.tot);h+=st('TOTAL GRATIFICAÇÃO NATALINA',gt)}
+ const D=[];if(P.pss)D.push([P.psscod,P.pssdesc,sC(m=>m.pss)]);if(P.pss&&P.pss13&&GK.length)D.push([P.pss13cod,P.pss13desc,sG(g=>g.pss13)]);if(P.ir){D.push([P.ircod,P.irdesc,sC(m=>m.ir)]);if(GK.length)D.push([P.ir13cod,P.ir13desc,sG(g=>g.ir13)])}
+ let dt=cols.map(()=>0);if(D.length){h+=sc('DESCONTOS');D.forEach(d=>{h+=row(d[0],d[1],d[2]);dt=dt.map((v,j)=>R2(v+d[2][j]))});h+=st('TOTAL DESCONTOS',dt)}
+ const liq=cols.map((_,j)=>R2(bru[j]+gt[j]-dt[j]));h+=st('TOTAL DO LÍQUIDO',liq,'fim')+'</tbody></table>';
+ const av=Object.values(C.G).map(g=>'13º de '+g.y+': '+g.av+'/12 avos').join(' · ');
+ h+='<p class="sm muted">'+(av?av+'. ':'')+'Mês comercial de 30 dias; o 1º mês conta o dia de início. 13º: conta o mês com 15 dias ou mais, sobre o valor do mês cheio de dezembro (ou do último mês).'+(P.ir?'':' *O IR da pensão será descontado no sistema sobre o montante total recebido, salvo se isento.')+'</p>';
+ return{h,bru:S1(bru),g:S1(gt),d:S1(dt),l:S1(liq)}}
+window.recalcPen=function(){['cFin','cPos'].forEach(id=>{const e=$('#'+id);if(e)e.style.display='none'});
+ const cab=[['Processo',P.proc],['Instituidor',P.inst],['Beneficiário(s)',P.benef],['Matrícula',P.mat]].filter(x=>String(x[1]||'').trim()),cb=$('#cabp');if(cb)cb.innerHTML=cab.map(x=>'<div><b>'+x[0]+':</b> '+esc(x[1])+'</div>').join('')+'<div><b>Assunto:</b> Acerto financeiro decorrente da concessão de pensão civil'+(P.ini?' ocorrida em '+fd(pd(P.ini)):'')+'</div>';
+ const C=penCalc(),inf=$('#penInfo');
+ if(C.err){if(inf)inf.textContent=C.err;$('#resumo').innerHTML='<div class="note">'+C.err+'</div>';$('#quadro').innerHTML='';return}
+ if(inf)inf.textContent='Cota: '+C.pct+'%. Primeiro mês: '+C.dias1+' dias (do dia '+C.d1+' ao 30). Período: '+ymL(C.i0)+' a '+ymL(C.fimI)+' ('+C.n+' '+(C.n===1?'mês':'meses')+').'+(C.presc?' Prescrição: pago a partir de '+fd(C.presc)+'.':'');
+ const Q=quadroPen(C),ano=P.vis==='ano'||(P.vis==='auto'&&C.n>12);
+ $('#resumo').innerHTML='<div class="tiles"><div class="tile"><span>Pensão (meses)</span><b>'+brl(Q.bru)+'</b></div><div class="tile"><span>13º salário</span><b>'+brl(Q.g)+'</b></div><div class="tile"><span>Descontos</span><b>'+brl(Q.d)+'</b></div><div class="tile big"><span>Líquido a pagar</span><b style="color:var(--ok)">'+brl(Q.l)+'</b></div></div><h2 style="margin-top:6px">1. Concessão</h2>'+concH(C);
+ $('#quadro').innerHTML='<h2 style="margin:10px 0 6px">2. Cálculos</h2><div class="row noprt" style="margin-bottom:8px"><button class="btn sm" data-pvis="mes" aria-pressed="'+!ano+'" type="button"'+(!ano?' style="border-color:var(--pri);color:var(--pri)"':'')+'>Mês a mês</button><button class="btn sm" data-pvis="ano" aria-pressed="'+ano+'" type="button"'+(ano?' style="border-color:var(--pri);color:var(--pri)"':'')+'>Por ano</button></div>'+Q.h};
+const STRUCT=['modo','pss','pss13','ir','tipo'];
+function ev(e){const t=e.target,D=t.dataset||{};let re=false;
+ if(D.pf){P[D.pf]=t.type==='checkbox'?t.checked:t.value;re=STRUCT.includes(D.pf)&&e.type==='change'}
+ else if(D.pr){const[id,k]=D.pr.split(':'),r=P.rubs.find(x=>x.id===id);if(!r)return;r[k]=t.type==='checkbox'?t.checked:t.value;if(k==='como'&&e.type==='change'){if(r.como==='integral')r.pss=false;re=true}}
+ else if(D.pm){const[id,i,k]=D.pm.split(':'),r=P.rubs.find(x=>x.id===id);if(!r||!r.mud[+i])return;r.mud[+i][k]=t.value}
+ else return;sv();if(re)drawForm();recalcPen()}
+document.addEventListener('input',ev);document.addEventListener('change',ev);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-padd],[data-pdel],[data-pmadd],[data-pmdel],[data-pvis]');if(!b)return;const D=b.dataset;
+ if(D.padd)P.rubs.push(novaRub());else if(D.pdel){if(!confirm('Excluir esta rubrica?'))return;P.rubs=P.rubs.filter(r=>r.id!==D.pdel)}
+ else if(D.pmadd){const r=P.rubs.find(x=>x.id===D.pmadd);if(r)r.mud.push({de:'',v:''})}else if(D.pmdel){const[id,i]=D.pmdel.split(':'),r=P.rubs.find(x=>x.id===id);if(r)r.mud.splice(+i,1)}
+ else if(D.pvis){P.vis=D.pvis;sv();return recalcPen()}
+ sv();drawForm();recalcPen()});
+$('#bNovo').onclick=()=>{if(!confirm('Limpar todos os dados deste acerto (inclusive a concessão de pensão)? As regras lembradas por código continuam.'))return;try{localStorage.removeItem(SK);localStorage.removeItem(PK)}catch(_){}location.reload()};
+drawForm();if($('#iModo').value==='pen')recalc();
+})();
+</script>
+</body></html>
