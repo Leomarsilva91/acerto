@@ -49,10 +49,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 .dica{display:block;font-weight:400;font-size:.82em;opacity:.75;line-height:1.3;margin-top:1px}
 .redbx{display:grid;gap:6px;grid-column:1/-1;background:#F3F0FA;border-radius:10px;padding:8px;width:100%}
 .ropt{flex:1 1 100%;width:100%;margin:2px 0 0;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--bg,#f6f7f9)}.ropt>summary{padding:8px 12px;font-weight:700;font-size:14px;cursor:pointer}.ropt .rsum{font-weight:500;color:#5b6170;margin-left:4px}.ropt-c{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:4px 12px 12px}
+.acl{position:absolute;z-index:80;background:var(--surface,#fff);border:1px solid var(--line,#ccc);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto;padding:4px}.aci{display:grid;grid-template-columns:auto 1fr;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;color:inherit;min-height:42px;align-items:center}.aci:hover,.aci.on{background:var(--pri-soft,#e8eefc)}.aci b{min-width:46px}
 </style></head><body>
 <div class="top noprt"><button class="btn sm" onclick="history.back()" type="button">← Voltar</button><b>Acerto de servidor</b></div>
 <div class="wrap">
-<div><h1>Acerto de servidor <small style="font-size:.5em;font-weight:600;color:#6b6b80">versão 22/12 · salvar rubrica na tabela</small></h1><span class="muted sm">Pagamento proporcional até a data do óbito ou da saída, e 13º salário (gratificação natalina) em avos. Também calcula diferença de pagamento (recebeu a mais ou a menos), por período, e concessão de pensão nova.</span></div>
+<div><h1>Acerto de servidor <small style="font-size:.5em;font-weight:600;color:#6b6b80">versão 22/12 · rubrica pela tabela ao digitar</small></h1><span class="muted sm">Pagamento proporcional até a data do óbito ou da saída, e 13º salário (gratificação natalina) em avos. Também calcula diferença de pagamento (recebeu a mais ou a menos), por período, e concessão de pensão nova.</span></div>
 
 <div class="card noprt mfal" id="cLer"><h2>1. Contracheque (opcional)</h2>
 <span class="muted sm">Envie o PDF ou uma foto do contracheque ou da ficha financeira (com vários meses). O app lê as rubricas e preenche as listas abaixo. Você sempre pode corrigir ou digitar à mão.</span>
@@ -353,6 +354,27 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-tetolanca]')){i
   if(e.target.closest('[data-tbimp]')){let n=0;['cred','deb'].forEach(t=>S[t].forEach(r=>{if(tbAdd(t,r.cod,r.desc))n++}));tbSave();tbDraw();alert(n?n+' rubrica(s) adicionada(s) à tabela.':'Nada novo para adicionar.');return}
   const d=e.target.closest('[data-tbdel]');if(d){TB=TB.filter(x=>x.id!==d.dataset.tbdel);tbSave();tbDraw()}});
 
+/* ---------- sugestões da tabela ao digitar o código ou o nome da rubrica ---------- */
+(function(){let box=null,alvo=null,L=[],sel=-1;
+const fecha=()=>{if(box){box.remove();box=null}alvo=null;L=[];sel=-1};
+const info=t=>{const D=t.dataset||{};if((D.f==='cod'||D.f==='desc')&&(D.t==='cred'||D.t==='deb'))return{campo:D.f,k:D.t,id:D.i};if((D.pfld==='cod'||D.pfld==='desc')&&D.pk&&D.pr&&!D.pf)return{campo:D.pfld,k:D.pk,id:D.pr};return null};
+const rubOf=I=>I.k==='cred'||I.k==='deb'?S[I.k].find(x=>x.id===I.id):(S[I.k]&&S[I.k].rub.find(x=>x.id===I.id));
+function mostra(t){const I=info(t);if(!I||!TB.length)return fecha();const r=rubOf(I);if(!r)return fecha();const tp=I.k==='cred'||I.k==='deb'?I.k:(r.tipo==='d'?'deb':'cred');
+  const q=tbN(t.value);if(!q)return fecha();const ws=q.split(' ').filter(Boolean);
+  L=TB.filter(x=>x.t===tp&&(I.campo==='cod'?String(x.cod||'').toLowerCase().startsWith(q):ws.every(w=>tbN(x.cod+' '+x.desc).includes(w)))).sort((a,b)=>String(a.desc).localeCompare(String(b.desc),'pt')).slice(0,10);
+  if(!L.length||(L.length===1&&tbN(L[0].desc)===tbN(r.desc)&&String(L[0].cod)===String(r.cod)))return fecha();
+  alvo={t,I};sel=-1;if(!box){box=document.createElement('div');box.className='acl';box.setAttribute('role','listbox');document.body.appendChild(box)}
+  box.innerHTML=L.map((x,i)=>'<button type="button" class="aci" data-aci="'+i+'" role="option"><b>'+esc(x.cod||'—')+'</b><span>'+esc(x.desc)+'</span></button>').join('');
+  const b=t.getBoundingClientRect(),w=Math.max(b.width,Math.min(460,innerWidth-16));box.style.left=Math.max(8,Math.min(b.left+scrollX,scrollX+innerWidth-w-8))+'px';box.style.top=(b.bottom+scrollY+4)+'px';box.style.width=w+'px'}
+function escolhe(i){const x=L[i];if(!x||!alvo)return;const I=alvo.I,r=rubOf(I);fecha();if(!r)return;r.cod=x.cod;r.desc=x.desc;
+  if(I.k==='cred'||I.k==='deb'){if(!String(r.v||'').trim()&&I.k==='cred')classif(r,x.desc);aplicaRegra(r,I.k);lists();try{salva()}catch(_){}}else{perLists(I.k);recalc();try{salva()}catch(_){}}
+  setTimeout(()=>{const v=document.querySelector('#'+r.id+' .v')||document.querySelector('#'+r.id+' input[data-f=v]')||document.querySelector('#'+r.id+' input[data-pfld=rec]');if(v){v.focus();v.select&&v.select()}},30)}
+document.addEventListener('input',e=>{if(info(e.target))setTimeout(()=>mostra(e.target),0)});
+document.addEventListener('focusin',e=>{if(info(e.target)&&e.target.value)mostra(e.target)});
+document.addEventListener('focusout',e=>{if(info(e.target))setTimeout(()=>{if(!box||!box.contains(document.activeElement))fecha()},180)});
+document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('[data-aci]');if(b){e.preventDefault();escolhe(+b.dataset.aci)}});
+document.addEventListener('keydown',e=>{if(!box||!alvo||e.target!==alvo.t)return;const it=box.querySelectorAll('.aci');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;it.forEach((b,i)=>b.classList.toggle('on',i===sel))}else if(e.key==='Enter'&&sel>=0){e.preventDefault();escolhe(sel)}else if(e.key==='Escape')fecha()});
+addEventListener('resize',fecha);})();
 /* ---------- períodos por rubrica (meses depois do óbito e diferença de pagamento) ---------- */
 const MC=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const perTxt=(k,PC)=>{const P=S[k]||{},f=x=>x.split('-').reverse().join('/');return (dOk(P.ini)?f(P.ini):ymF(PC.ini))+' a '+(dOk(P.fim)?f(P.fim):ymF(PC.fim))};
